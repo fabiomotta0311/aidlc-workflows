@@ -19,3 +19,11 @@ test('ensemble delegations carry the appropriate persona and stage brief', () =>
   assert.match(hermes, /each delegation/i);
   assert.doesNotMatch(hermes, /loads its persona automatically|do not inject it/);
 });
+
+test('swarm workers and reviewers carry explicit personas', () => {
+  const swarm = readFileSync(new URL('../../core/aidlc-common/protocols/stage-protocol-swarm.md', import.meta.url), 'utf8');
+  const binding = swarm.split('### Hermes Agent\n')[1];
+  assert.match(binding, /aidlc-developer-agent\.md/);
+  assert.match(binding, /approved worker brief explicitly in each `delegate_task` child's context/);
+  assert.match(binding, /selected reviewer persona[^\n]+explicitly in the child's context/);
+});

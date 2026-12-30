@@ -220,8 +220,8 @@ edit.
 |---|---|
 | 3 initialization (workspace-scaffold, workspace-detection, state-init) | `[]` (deterministic setup, no agent-authored markdown) |
 | `intent-capture` | `[claim-sources, required-sections, upstream-coverage]` (`claim-sources` checks visible inline provenance, authoritative source-register values, and exact human-confirmed assumptions across the stage's deliverables) |
-| 6 other ideation, 6 other inception, 7 operation markdown stages | `[required-sections, upstream-coverage]` |
-| `user-stories`, `domain-design`, `units-generation` | `[required-sections, upstream-coverage, traceability]` |
+| 6 other ideation, 5 other inception, 7 operation markdown stages | `[required-sections, upstream-coverage]` |
+| `user-stories`, `refined-mockups`, `domain-design`, `units-generation` | `[required-sections, upstream-coverage, traceability]` |
 | `build-and-test` | `[required-sections, upstream-coverage, type-check]` (linter intentionally omitted — build runs canonical lint) |
 | `ci-pipeline` | `[required-sections, upstream-coverage, linter, type-check]` |
 | 4 per-Unit construction-design stages (`functional-design`, `infrastructure-design`, `nfr-design`, `nfr-requirements`) | `[required-sections, upstream-coverage, linter, type-check, traceability]` |
@@ -259,7 +259,7 @@ at compile time.
 | `aidlc-claim-sources.md` | `**/{aidlc-docs,intents}/**` |
 | `aidlc-required-sections.md` | `**/{aidlc-docs,intents,codekb}/**` |
 | `aidlc-upstream-coverage.md` | `**/{aidlc-docs,intents,codekb}/**` |
-| `aidlc-traceability.md` | `**/traceability.json` |
+| `aidlc-traceability.md` | `**/{traceability.json,interaction-spec.md}` |
 | `aidlc-linter.md` | `**/*.{ts,js}` |
 | `aidlc-type-check.md` | `**/*.{ts,tsx}` |
 
@@ -559,7 +559,7 @@ candidates were surfaced; `persist` uses those, never re-resolving the live
 
 ## Defaults for scaffolded manifests
 
-When a sensor proposal is confirmed at the gate, the gate-ritual tool
+When a sensor proposal is kept, the gate-ritual tool
 scaffolds a new **project-tier** manifest at
 `<project>/.claude/sensors/aidlc-<id>.md` — never the shipped framework
 distribution (a per-project learning loop must not mutate the framework;
@@ -637,7 +637,7 @@ active, so the field shape is stable when they land:
 - **Rules** — the feedforward half of the control loop pairs with these
   sensors via the `pairing:` field. See [Rule System](08-rule-system.md).
 - **The user-facing learning loop** — how sensor proposals are surfaced
-  and confirmed at the gate, and how a confirmed proposal scaffolds a
+  and kept, and how a kept proposal scaffolds a
   new manifest. See [Rules and the Learning
   Loop](../guide/09-rules-and-the-learning-loop.md) in the User Guide.
 - **The compile boundary** — how `sensors_applicable` is resolved once

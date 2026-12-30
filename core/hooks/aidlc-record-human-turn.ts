@@ -81,6 +81,7 @@ import {
   planApprovalChallengeRelativePath,
   COMMAND_TURN_REPLY,
   OPEN_QUESTION_FIELD,
+  clearEngineAskMark,
   consumeSharedDirectiveAsk,
   hookContextLine,
   hooksHealthDir,
@@ -107,16 +108,26 @@ import {
 } from "../tools/aidlc-lib.ts";
 import { appendAuditEntryUnlocked, maskSecretShapes, saySecretMaskedOnce } from "../tools/aidlc-audit.ts";
 import { aidlcToolInvocation, runtimeHarnessName } from "../tools/aidlc-runtime-paths.ts";
+import { readStdinText } from "../tools/aidlc-stdin.ts";
 import { normalizeRetiredGuardPolicyField } from "../tools/aidlc-guard-switch.ts";
 import {
   type PlanApprovalPickerQuestion,
   recordPlanApprovalHumanResponse,
   recordProtectedHumanResponse,
 } from "../tools/aidlc-testing-posture.ts";
-import { gateNoticeBoxShown, notePlanApprovalAskReply, openEngineQuestion, planQuestionBoxAsAsked } from "../tools/aidlc-plan-approval-ask.ts";
+import {
+  gateNoticeBoxShown,
+  handedEngineQuestion,
+  notePlanApprovalAskReply,
+  openEngineQuestion,
+  planApprovalTakesReplies,
+  planQuestionBoxAsAsked,
+} from "../tools/aidlc-plan-approval-ask.ts";
+import { updateCommitAskedMark } from "../tools/aidlc-unit-teams.ts";
 import { claudeTurnKey, noteClaudeTurnPending } from "../tools/aidlc-claude-turn-origin.ts";
 import { settleClaudeTurnsFirst } from "../tools/aidlc-claude-turn-pending.ts";
 import { openPlanQuestion } from "../tools/aidlc-question-store.ts";
+import { clearRefusalStreak } from "../tools/aidlc-refusal-streak.ts";
 import { boxQuestionId, QUESTION_ID_FIELD, turnQuestionFields } from "../tools/aidlc-questions.ts";
 import { aidlcEntryWords, isAidlcCommandPrompt, recommendedChoices } from "../tools/aidlc-reply-reader.ts";
 import { MESSAGE_PICKER_MAX_CHARS, MESSAGE_TEXT_MAX_CHARS, type NewMessage, saveMessage } from "../tools/aidlc-message-store.ts";
@@ -583,7 +594,7 @@ async function run(input: string): Promise<number> {
   // fired: a host takes a hook's context only under its own event (a box
   // answer's line named UserPromptSubmit is dropped on Claude Code). And, for an
   // adapter that asked for it (wants_first_step_note), the first-step note in
-  // its own key, which it says its own way (opencode, Kiro CLI's V2 engine).
+  // its own key, which it says its own way (opencode).
   const handover: {
     help: string | null; event: "UserPromptSubmit" | "PostToolUse"; firstStepNote: string | null;
   } = { help: null, event: "UserPromptSubmit", firstStepNote: null };
@@ -601,7 +612,7 @@ async function run(input: string): Promise<number> {
       notes.push(handover.help);
     }
     if (notes.length > 0 || handover.firstStepNote !== null) {
-      process.stdout.write(hookContextLine(handover.event, notes.join("\n"), handover.firstStepNote ?? undefined));
+      process.stdout.write(hookContextLine(handover.event, notes.join("\n"), { firstStepNote: handover.firstStepNote ?? undefined }));
     }
   }
 }
@@ -652,7 +663,7 @@ try {
   // so; the message-id line is then left to the steps of `next`.
   let contextMayReachPerson = false;
   // An adapter that says the first-step note its own way asks for it in its
-  // own key (opencode, Kiro CLI's V2 engine); no other output changes.
+  // own key (opencode); no other output changes.
   let wantsFirstStepNote = false;
   try {
     const parsed = JSON.parse(input) as {
@@ -765,6 +776,10 @@ try {
   if (promptSubmitted && sessionId) {
     try { clearSessionIntentHandoff(projectDir, sessionId); } catch { /* per-user runtime state */ }
   }
+  // The person wrote: the agent's run of identical refusals starts over, so its
+  // first try after their answer is never the one that stops the turn (#1344).
+  // An answer in a question box already did: the box's own call went through.
+  if (promptSubmitted && sessionId && turnOrigin.kind !== "host") clearRefusalStreak(projectDir, sessionId);
   // A conversation that has not joined the selected workflow is not a human at
   // its gates: it mints nothing there.
   // What the person said in it is still theirs: its message record (the chat's
@@ -1040,11 +1055,16 @@ try {
         : null;
       const replyText = entryReply ?? humanResponseText;
       // Another engine question on top (where the work belongs, a new-work
-      // offer, which record) was on screen when this came: the row names it,
-      // and no question beneath keeps the message unless the agent names it
-      // for one with --message. Structure only: which question it answers is
-      // the agent's to read.
-      const openQuestion = replyText !== "" && !notAReply ? openEngineQuestion(projectDir) : null;
+      // offer, which record, the question after an update put to this chat)
+      // was on screen when this came: the row names it, and no question
+      // beneath keeps the message unless the agent names it for one with
+      // --message. Structure only: which question it answers is the agent's
+      // to read.
+      // While the code plan question is the open step it takes this message as its reply, as it always has: the row
+      // names no question, and the one put to this chat still comes off screen below.
+      const handed = replyText !== "" && !notAReply ? handedEngineQuestion(projectDir, sessionId) : null;
+      const marked = handed !== null && !planApprovalTakesReplies(projectDir) ? handed : null;
+      const openQuestion = replyText !== "" && !notAReply ? openEngineQuestion(projectDir) ?? marked : null;
       try {
         withAuditLock(projectDir, () => {
           // A turn that is only a command to AIDLC is no reply to an open
@@ -1064,6 +1084,9 @@ try {
             // moment, read from one small file. Nothing decides on them here.
             ...turnQuestionFields(projectDir, sessionId),
           }, projectDir);
+          // That reply has come: the question put to this chat is no longer on screen.
+          const handedMark = handed === null ? null : updateCommitAskedMark(sessionId);
+          if (handedMark !== null) clearEngineAskMark(projectDir, handedMark);
           keepClaudeKey(messageId, true);
           // Keep what the person typed in this chat (recordGateWords in
           // aidlc-lib.ts). A command to AIDLC instructs the framework; the one
@@ -1173,5 +1196,5 @@ if (
   process.argv.includes("--internal-aidlc-record-human-turn") &&
   (process.env.AIDLC_INTERNAL_HUMAN_TURN_TOKEN ?? "") !== ""
 ) {
-  process.exit(await run(await Bun.stdin.text()));
+  process.exit(await run(await readStdinText()));
 }

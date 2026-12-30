@@ -77,7 +77,10 @@ describe("dist/hermes packaging parity + shell shape", () => {
     // names its own tree (`bun .hermes/tools/aidlc.ts`). Nothing else in a
     // packaged .ts may differ from its dist/claude twin.
     const comparable = (file: string) =>
-      readFileSync(file, "utf-8").replaceAll("bun .hermes/tools/", "bun .claude/tools/");
+      readFileSync(file, "utf-8").replaceAll(
+        "bun --config=.hermes/tools/aidlc-bunfig.toml --no-env-file .hermes/tools/aidlc.ts",
+        "bun --config=.claude/tools/aidlc-bunfig.toml --no-env-file .claude/tools/aidlc.ts",
+      );
     for (const dir of ["tools", "hooks"]) {
       const source = join(HERMES_ENGINE, dir);
       if (!existsSync(source)) continue;
