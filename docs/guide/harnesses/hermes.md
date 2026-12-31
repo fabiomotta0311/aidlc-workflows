@@ -21,7 +21,7 @@ dot-dir). The distribution is:
 - **`.hermes/`** - the framework tree. Hermes reads one part of it natively:
   `skills/` (the orchestrator as the project skill `aidlc`, the five session
   and knowledge skills, and the generated stage runners). The other dirs -
-  `agents/` (the 14 personas, adopted inline by the conductor), `tools/`,
+  `agents/` (the core persona roster, adopted inline by the conductor), `tools/`,
   `aidlc-common/`, `knowledge/`, `sensors/`, `scopes/`, `hooks/` - are not
   automatically registered with Hermes; the optional adapter below uses `hooks/`.
 - **`aidlc/`** - the workspace shell (the pre-built

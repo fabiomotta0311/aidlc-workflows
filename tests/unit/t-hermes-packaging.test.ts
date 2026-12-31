@@ -9,7 +9,7 @@
 //       BYTE-IDENTICAL to its dist/claude source (the architecture-B
 //       invariant: the packager may transform prose/data paths, never code).
 //   (3) The tree Hermes reads natively is shaped for it: the orchestrator is
-//       the project skill `.hermes/skills/aidlc/SKILL.md`, the 14 personas are
+//       the project skill `.hermes/skills/aidlc/SKILL.md`, the core personas are
 //       inline .md files under `.hermes/agents/`, `.hermes.md` is the
 //       project-root always-on context file, and no text still carries a
 //       packager token.
@@ -103,9 +103,11 @@ describe("dist/hermes packaging parity + shell shape", () => {
     expect(skillText).toContain("# AI-DLC (hermes harness)");
     expect(skillText).toContain("Harness notes (hermes)");
     expect(skillText).not.toContain("# AI-DLC (cursor harness)");
-    // Exactly the 14 shipped personas, as inline .md files.
-    const personas = readdirSync(join(HERMES_ENGINE, "agents")).filter((name) => name.endsWith("-agent.md"));
-    expect(personas).toHaveLength(14);
+    // Exactly the current core persona roster, as inline .md files.
+    const personas = (dir: string) => readdirSync(dir).filter((name) => name.endsWith("-agent.md")).sort();
+    const expected = personas(join(REPO_ROOT, "core", "agents"));
+    expect(expected.length).toBeGreaterThan(0);
+    expect(personas(join(HERMES_ENGINE, "agents"))).toEqual(expected);
     // .hermes.md is the project-root always-on context file.
     const onboarding = join(HERMES_ROOT, ".hermes.md");
     expect(existsSync(onboarding)).toBe(true);
